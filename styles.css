@@ -907,6 +907,167 @@ mark.hl-yellow {
 .sheet-cell.done-ok { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); font-weight: 600; }
 .sheet-cell.done-err { background: var(--crimson-soft); border-color: var(--crimson-border); color: var(--crimson); font-weight: 600; }
 
+/* =========================================================
+   Dedicated Ordered Knowledge Recitation Outline (📚 背诵知识点)
+   ========================================================= */
+.notes-toolbar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-family: var(--font-ui);
+}
+.notes-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.notes-actions-row .search-input {
+  flex: 1;
+  min-width: 150px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: var(--font-ui);
+  outline: none;
+}
+.notes-actions-row .search-input:focus { border-color: var(--crimson); }
+
+.chapter-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+.chapter-pills::-webkit-scrollbar { display: none; }
+.ch-pill {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.ch-pill:hover { border-color: var(--crimson); color: var(--crimson); }
+.ch-pill.active {
+  background: var(--crimson);
+  border-color: var(--crimson);
+  color: #FFF;
+  font-weight: 600;
+}
+
+.chapter-group {
+  margin-bottom: 18px;
+}
+.chapter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: linear-gradient(90deg, var(--crimson-soft), transparent);
+  border-left: 4px solid var(--crimson);
+  border-radius: 0 10px 10px 0;
+}
+.chapter-banner-title {
+  font-family: var(--font-display);
+  font-size: 17.5px;
+  color: var(--crimson);
+  letter-spacing: 0.02em;
+}
+.chapter-banner-meta {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.note-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s;
+}
+.note-card.is-mastered {
+  border-left: 4px solid var(--emerald);
+}
+.note-head {
+  padding: 13px 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  background: var(--card);
+}
+.note-head:hover { background: var(--card-hover); }
+.note-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.note-title-line {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.note-idx {
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--crimson);
+  background: var(--crimson-soft);
+  padding: 1px 7px;
+  border-radius: 5px;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.note-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-family: var(--font-ui);
+}
+.note-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.note-body {
+  padding: 0 16px 14px;
+  border-top: 1px dashed var(--border);
+  padding-top: 11px;
+}
+.note-card.collapsed .note-body { display: none; }
+
 @media (max-width: 780px) {
   .header-inner { flex-wrap: wrap; padding: 7px 10px; gap: 6px; }
   .nav-tabs { order: 3; width: 100%; border-top: 1px solid var(--border); padding-top: 6px; }

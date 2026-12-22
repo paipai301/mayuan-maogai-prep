@@ -10,6 +10,10 @@
     recentOnly: false,
     hotEssayOnly: false,
     maskMode: false,
+    notesFoldAll: false,
+    notesCollapsed: {},
+    notesHotOnly: false,
+    notesChapter: 'all',
     chapter: 'all',
     search: '',
     index: 0,
@@ -81,16 +85,50 @@
     return /真题/.test(src || '');
   }
 
+  // Canonical textbook chapter order so knowledge points are ALWAYS strictly ordered!
+  function chapterOrderRank(ch) {
+    if (!ch) return 999;
+    if (ch.includes('导论') || ch.includes('绪论')) return 0;
+    const map = [
+      ['第一章', 1], ['第二章', 2], ['第三章', 3], ['第四章', 4], ['第五章', 5],
+      ['第六章', 6], ['第七章', 7], ['第八章', 8], ['第九章', 9], ['第十章', 10],
+      ['第十一章', 11], ['第十二章', 12], ['第十三章', 13], ['第十四章', 14], ['第十五章', 15]
+    ];
+    for (const [k, v] of map) {
+      if (ch.includes(k)) {
+        // Distinguish 毛概 第八章 科学发展观 (23版) vs 第八章 习近平... (突击课)
+        if (k === '第八章' && ch.includes('习近平')) return 8.5;
+        return v;
+      }
+    }
+    if (ch.includes('论文') || ch.includes('综合')) return 99;
+    return 50;
+  }
+
+  function getOrderedNotes(subject) {
+    const all = DATA.essays.filter(e => e.subject === subject);
+    // Group by chapter in strict textbook order
+    const byCh = new Map();
+    for (const item of all) {
+      const ch = item.chapter || '其他重点';
+      if (!byCh.has(ch)) byCh.set(ch, []);
+      byCh.get(ch).push(item);
+    }
+    const sortedChapters = [...byCh.keys()].sort((a, b) => chapterOrderRank(a) - chapterOrderRank(b));
+    return sortedChapters.map(ch => ({ chapter: ch, items: byCh.get(ch) }));
+  }
+
   function getChaptersForCurrent() {
     let pool = [];
     if (state.tab === 'objective') pool = DATA.objective.filter(q => q.subject === state.subject);
     else if (state.tab === 'fill') pool = DATA.fill.filter(q => q.subject === state.subject);
-    else if (state.tab === 'essay') pool = DATA.essays.filter(q => q.subject === state.subject);
+    else if (state.tab === 'essay') pool = DATA.essays.filter(q => q.subject === state.subject && isRecentSource(q.source));
+    else if (state.tab === 'notes') pool = DATA.essays.filter(q => q.subject === state.subject);
     const seen = [];
     for (const item of pool) {
       if (item.chapter && !seen.includes(item.chapter)) seen.push(item.chapter);
     }
-    return seen;
+    return seen.sort((a, b) => chapterOrderRank(a) - chapterOrderRank(b));
   }
 
   function updateStats() {
@@ -126,7 +164,10 @@
     // Update tab badges
     document.getElementById('badgeObj').textContent = subObj.length;
     document.getElementById('badgeFill').textContent = subFill.length;
-    document.getElementById('badgeEssay').textContent = subEssay.length;
+    const notesBadge = document.getElementById('badgeNotes');
+    if (notesBadge) notesBadge.textContent = subEssay.length;
+    const recentEssayCount = subEssay.filter(e => isRecentSource(e.source)).length;
+    document.getElementById('badgeEssay').textContent = recentEssayCount || subEssay.length;
     const wrongStarCount = new Set([
       ...state.wrongIds.filter(id => id.includes(`_${sub}_`)),
       ...state.starIds.filter(id => id.includes(`_${sub}_`))
@@ -415,6 +456,8 @@
     if (state.tab === 'essay') {
       return DATA.essays.filter(item => {
         if (item.subject !== state.subject) return false;
+        // 真题大题专区 focuses on real exam essays first (or all if hotEssayOnly unchecked? Keep real exams so it's distinct from 背诵知识点!)
+        if (!isRecentSource(item.source)) return false;
         if (state.hotEssayOnly && !item.hot) return false;
         if (state.chapter !== 'all' && item.chapter !== state.chapter) return false;
         if (q && !(item.title.toLowerCase().includes(q) || item.points.join('').toLowerCase().includes(q))) return false;
@@ -435,6 +478,89 @@
     return [];
   }
 
+  function renderNotesTab() {
+    const groups = getOrderedNotes(state.subject);
+    const q = state.search.trim().toLowerCase();
+    const allChapters = groups.map(g => g.chapter);
+
+    const pillsHtml = `<button class="ch-pill ${state.notesChapter === 'all' ? 'active' : ''}" data-act="notesCh" data-val="all">全部章节(${allChapters.length})</button>` +
+      allChapters.map(ch => {
+        const shortName = ch.replace(/^第([一二三四五六七八九十]+)章\s*/, '第$1章·').slice(0, 12);
+        return `<button class="ch-pill ${state.notesChapter === ch ? 'active' : ''}" data-act="notesCh" data-val="${escapeHtml(ch)}" title="${escapeHtml(ch)}">${escapeHtml(shortName)}</button>`;
+      }).join('');
+
+    const toolbarHtml = `
+      <div class="notes-toolbar">
+        <div class="notes-actions-row">
+          <button class="pill-toggle ${state.maskMode ? 'yellow-active' : ''}" data-act="toggleMask">
+            ${state.maskMode ? '🔓 显示荧光词' : '🟡 遮挡重点词自测'}
+          </button>
+          <button class="pill-toggle ${state.notesHotOnly ? 'active' : ''}" data-act="toggleNotesHot">🔥 仅看高频必背</button>
+          <button class="pill-toggle ${state.notesFoldAll ? 'active' : ''}" data-act="toggleNotesFold">
+            ${state.notesFoldAll ? '📖 全部展开背诵' : '🗂️ 仅看标题自测'}
+          </button>
+          <input type="text" id="notesSearchInput" class="search-input" placeholder="搜知识点关键词..." value="${escapeHtml(state.search)}" />
+        </div>
+        <div class="chapter-pills">${pillsHtml}</div>
+      </div>
+    `;
+
+    let totalShown = 0;
+    const sectionsHtml = groups.map((g, gIdx) => {
+      if (state.notesChapter !== 'all' && g.chapter !== state.notesChapter) return '';
+      const filtered = g.items.filter(it => {
+        if (state.notesHotOnly && !it.hot) return false;
+        if (q && !(it.title.toLowerCase().includes(q) || it.points.join('').toLowerCase().includes(q))) return false;
+        return true;
+      });
+      if (!filtered.length) return '';
+      totalShown += filtered.length;
+      const doneCnt = filtered.filter(it => state.masteredIds.includes(it.id)).length;
+      const cardsHtml = filtered.map((e, idx) => {
+        const mastered = state.masteredIds.includes(e.id);
+        const starred = state.starIds.includes(e.id);
+        const collapsed = state.notesCollapsed[e.id] !== undefined ? state.notesCollapsed[e.id] : state.notesFoldAll;
+        const ptsHtml = e.points.map(p => `<div class="essay-point">${renderRichText(p)}</div>`).join('');
+        return `
+          <article class="note-card ${collapsed ? 'collapsed' : ''} ${mastered ? 'is-mastered' : ''} ${state.maskMode ? 'mask-mode' : ''}">
+            <div class="note-head" data-act="toggleNoteCard" data-id="${e.id}">
+              <div class="note-head-left">
+                <div class="note-title-line"><span class="note-idx">${gIdx + 1}.${idx + 1}</span>${escapeHtml(e.title)}</div>
+                <div class="note-tags">
+                  ${e.hot ? `<span class="tag tag-hot">${escapeHtml(e.hot)}</span>` : ''}
+                  <span class="tag tag-source">${escapeHtml(e.source)}</span>
+                </div>
+              </div>
+              <div class="note-head-right">
+                <button class="icon-btn ${mastered ? 'mastered' : ''}" data-act="master" data-id="${e.id}">${mastered ? '✓ 已背' : '○ 打卡'}</button>
+                <button class="icon-btn ${starred ? 'starred' : ''}" data-act="star" data-id="${e.id}">${starred ? '★' : '☆'}</button>
+              </div>
+            </div>
+            <div class="note-body">
+              <div class="essay-points">${ptsHtml}</div>
+              ${e.tip ? `<div class="tip-box"><span>🧭</span><div><strong>助记：</strong>${escapeHtml(e.tip)}</div></div>` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      return `
+        <section class="chapter-group">
+          <div class="chapter-banner">
+            <div class="chapter-banner-title">${escapeHtml(g.chapter)}</div>
+            <div class="chapter-banner-meta">已背 ${doneCnt} / ${filtered.length} 条</div>
+          </div>
+          <div class="note-list">${cardsHtml}</div>
+        </section>
+      `;
+    }).join('');
+
+    if (!totalShown) {
+      return toolbarHtml + `<div class="empty-box"><div style="font-size:28px;margin-bottom:6px">📭</div><div>当前筛选下暂无知识点，换个章节或关键词试试</div></div>`;
+    }
+    return toolbarHtml + sectionsHtml;
+  }
+
   function renderContent() {
     const container = document.getElementById('contentArea');
     const pager = document.getElementById('pagerArea');
@@ -443,6 +569,10 @@
 
     if (state.tab === 'guide') {
       container.innerHTML = renderGuideTab();
+      return;
+    }
+    if (state.tab === 'notes') {
+      container.innerHTML = renderNotesTab();
       return;
     }
 
@@ -565,6 +695,7 @@
     if (subBtn) {
       state.subject = subBtn.dataset.subject;
       state.chapter = 'all';
+      state.notesChapter = 'all';
       state.index = 0;
       state.showSheet = false;
       saveState();
@@ -609,6 +740,21 @@
     } else if (act === 'toggleMask') {
       state.maskMode = !state.maskMode;
       renderAll();
+    } else if (act === 'toggleNotesHot') {
+      state.notesHotOnly = !state.notesHotOnly;
+      renderContent();
+    } else if (act === 'toggleNotesFold') {
+      state.notesFoldAll = !state.notesFoldAll;
+      state.notesCollapsed = {};
+      renderContent();
+    } else if (act === 'notesCh') {
+      state.notesChapter = btn.dataset.val;
+      renderContent();
+    } else if (act === 'toggleNoteCard') {
+      if (e.target.closest('button')) return;
+      const cur = state.notesCollapsed[id] !== undefined ? state.notesCollapsed[id] : state.notesFoldAll;
+      state.notesCollapsed[id] = !cur;
+      renderContent();
     } else if (act === 'toggleFillAll') {
       state.fillShowAll = !state.fillShowAll;
       renderAll();
@@ -737,6 +883,9 @@
     if (e.target.id === 'searchInput') {
       state.search = e.target.value;
       state.index = 0;
+      renderContent();
+    } else if (e.target.id === 'notesSearchInput') {
+      state.search = e.target.value;
       renderContent();
     }
   });
