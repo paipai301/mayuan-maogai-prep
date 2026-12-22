@@ -470,9 +470,13 @@
         <button class="pill-toggle ${state.recentOnly ? 'active' : ''}" data-act="toggleRecent">🔥 近两年真题</button>
       `;
     } else if (state.tab === 'essay') {
+      const chs = getChaptersForCurrent();
+      const chQuick = `<select id="selChapterQuick" class="pill-toggle" style="max-width:155px"><option value="all">📚 全部章节(${chs.length})</option>` +
+        chs.map(c => `<option value="${escapeHtml(c)}" ${state.chapter === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('') + `</select>`;
       quickPills = `
         <button class="pill-toggle ${state.maskMode ? 'yellow-active' : ''}" data-act="toggleMask">${state.maskMode ? '🔓 显示词' : '🟡 遮挡默写'}</button>
         <button class="pill-toggle ${state.hotEssayOnly ? 'active' : ''}" data-act="toggleHotEssay">🔥 高频大题</button>
+        ${chQuick}
       `;
     } else if (state.tab === 'fill') {
       quickPills = `
@@ -718,10 +722,10 @@
       state.objType = e.target.value;
       state.index = 0;
       renderContent();
-    } else if (e.target.id === 'selChapter') {
+    } else if (e.target.id === 'selChapter' || e.target.id === 'selChapterQuick') {
       state.chapter = e.target.value;
       state.index = 0;
-      renderContent();
+      renderAll();
     } else if (e.target.id === 'fontSelect') {
       state.font = e.target.value;
       saveState();
