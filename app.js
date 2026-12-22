@@ -12,8 +12,8 @@
     maskMode: false,
     chapter: 'all',
     search: '',
-    page: 1,
-    perPage: 15,
+    index: 0,
+    showSheet: false,
     theme: 'light',
     font: 'xiaobiaosong',  // 'xiaobiaosong' | 'fangsong' | 'sans'
     // Persistent user progress
@@ -27,7 +27,7 @@
   let state = { ...defaultState };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-    state = { ...defaultState, ...saved, page: 1 };
+    state = { ...defaultState, ...saved, index: 0, showSheet: false };
   } catch (e) {}
 
   function saveState() {
@@ -379,21 +379,10 @@
     `;
   }
 
-  function renderContent() {
-    const container = document.getElementById('contentArea');
-    const pager = document.getElementById('pagerArea');
-    pager.innerHTML = '';
-
-    if (state.tab === 'guide') {
-      container.innerHTML = renderGuideTab();
-      return;
-    }
-
+  function getCurrentList() {
     const q = state.search.trim().toLowerCase();
-    let list = [];
-
     if (state.tab === 'objective') {
-      list = DATA.objective.filter(item => {
+      return DATA.objective.filter(item => {
         if (item.subject !== state.subject) return false;
         if (state.objType !== 'all' && item.type !== state.objType) return false;
         if (state.recentOnly && !isRecentSource(item.source)) return false;
@@ -401,22 +390,25 @@
         if (q && !(item.stem.toLowerCase().includes(q) || (item.exp || '').toLowerCase().includes(q))) return false;
         return true;
       });
-    } else if (state.tab === 'fill') {
-      list = DATA.fill.filter(item => {
+    }
+    if (state.tab === 'fill') {
+      return DATA.fill.filter(item => {
         if (item.subject !== state.subject) return false;
         if (state.chapter !== 'all' && item.chapter !== state.chapter) return false;
         if (q && !(`${item.before}${item.answer}${item.after}`.toLowerCase().includes(q))) return false;
         return true;
       });
-    } else if (state.tab === 'essay') {
-      list = DATA.essays.filter(item => {
+    }
+    if (state.tab === 'essay') {
+      return DATA.essays.filter(item => {
         if (item.subject !== state.subject) return false;
         if (state.hotEssayOnly && !item.hot) return false;
         if (state.chapter !== 'all' && item.chapter !== state.chapter) return false;
         if (q && !(item.title.toLowerCase().includes(q) || item.points.join('').toLowerCase().includes(q))) return false;
         return true;
       });
-    } else if (state.tab === 'wrong') {
+    }
+    if (state.tab === 'wrong') {
       const sub = state.subject;
       const targetIds = new Set([
         ...state.wrongIds.filter(id => id.includes(`_${sub}_`)),
@@ -425,9 +417,23 @@
       const objs = DATA.objective.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'obj', data: x }));
       const fills = DATA.fill.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'fill', data: x }));
       const essays = DATA.essays.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'essay', data: x }));
-      list = [...objs, ...fills, ...essays];
+      return [...objs, ...fills, ...essays];
+    }
+    return [];
+  }
+
+  function renderContent() {
+    const container = document.getElementById('contentArea');
+    const pager = document.getElementById('pagerArea');
+    pager.innerHTML = '';
+    pager.style.display = 'none';
+
+    if (state.tab === 'guide') {
+      container.innerHTML = renderGuideTab();
+      return;
     }
 
+    const list = getCurrentList();
     if (!list.length) {
       container.innerHTML = `<div class="empty-box">
         <div style="font-size:32px;margin-bottom:8px">📭</div>
@@ -436,28 +442,68 @@
       return;
     }
 
-    const totalPages = Math.max(1, Math.ceil(list.length / state.perPage));
-    if (state.page > totalPages) state.page = totalPages;
-    const start = (state.page - 1) * state.perPage;
-    const slice = list.slice(start, start + state.perPage);
+    if (state.index < 0) state.index = 0;
+    if (state.index >= list.length) state.index = list.length - 1;
 
-    container.innerHTML = `<div class="q-list">` + slice.map((item, i) => {
-      const num = start + i + 1;
-      if (state.tab === 'objective') return renderObjectiveCard(item, num);
-      if (state.tab === 'fill') return renderFillCard(item, num);
-      if (state.tab === 'essay') return renderEssayCard(item, num);
-      if (item._kind === 'obj') return renderObjectiveCard(item.data, num);
-      if (item._kind === 'fill') return renderFillCard(item.data, num);
-      return renderEssayCard(item.data, num);
-    }).join('') + `</div>`;
+    const cur = list[state.index];
+    const num = state.index + 1;
+    const pct = Math.round((num / list.length) * 100);
 
-    if (totalPages > 1) {
-      pager.innerHTML = `
-        <button class="tool-btn" data-act="page" data-val="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>← 上一页</button>
-        <span style="font-size:13.5px;color:var(--ink-secondary)">第 <strong>${state.page}</strong> / ${totalPages} 页（共 ${list.length} 题）</span>
-        <button class="tool-btn" data-act="page" data-val="${state.page + 1}" ${state.page >= totalPages ? 'disabled' : ''}>下一页 →</button>
+    // Top progress strip
+    const progressHtml = `
+      <div class="q-progress-bar">
+        <div class="progress-track-wrap">
+          <div class="progress-info">
+            <span>当前进度：第 <strong>${num}</strong> / ${list.length} 题</span>
+            <span style="font-size:12px;color:var(--ink-muted)">支持 ← → 键或左右滑动切题</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <button class="tool-btn" data-act="toggleSheet">${state.showSheet ? '✕ 收起题号' : '📋 题号速览'}</button>
+      </div>
+    `;
+
+    // Optional jump sheet
+    let sheetHtml = '';
+    if (state.showSheet) {
+      const cells = list.map((item, i) => {
+        const raw = state.tab === 'wrong' ? item.data : item;
+        const id = raw.id;
+        let cls = i === state.index ? 'current' : '';
+        if (state.answers[id]) {
+          cls += state.answers[id].correct ? ' done-ok' : ' done-err';
+        } else if (state.masteredIds.includes(id)) {
+          cls += ' done-ok';
+        }
+        return `<button class="sheet-cell ${cls}" data-act="jumpIdx" data-val="${i}">${i + 1}</button>`;
+      }).join('');
+      sheetHtml = `
+        <div class="sheet-panel">
+          <div class="sheet-head">
+            <span>点击题号快速跳转（绿=已掌握/答对 · 红=错题）</span>
+            <span>共 ${list.length} 题</span>
+          </div>
+          <div class="sheet-grid">${cells}</div>
+        </div>
       `;
     }
+
+    let cardHtml = '';
+    if (state.tab === 'objective') cardHtml = renderObjectiveCard(cur, num);
+    else if (state.tab === 'fill') cardHtml = renderFillCard(cur, num);
+    else if (state.tab === 'essay') cardHtml = renderEssayCard(cur, num);
+    else if (cur._kind === 'obj') cardHtml = renderObjectiveCard(cur.data, num);
+    else if (cur._kind === 'fill') cardHtml = renderFillCard(cur.data, num);
+    else cardHtml = renderEssayCard(cur.data, num);
+
+    container.innerHTML = progressHtml + sheetHtml + `<div class="q-list">${cardHtml}</div>`;
+
+    pager.style.display = 'flex';
+    pager.innerHTML = `
+      <button class="nav-step-btn" data-act="step" data-val="-1" ${state.index <= 0 ? 'disabled' : ''}>← 上一题</button>
+      <button class="pager-counter" data-act="toggleSheet" title="点击展开题号速览"><strong>${num}</strong> / ${list.length} ▾</button>
+      <button class="nav-step-btn next-primary" data-act="step" data-val="1" ${state.index >= list.length - 1 ? 'disabled' : ''}>下一题 →</button>
+    `;
   }
 
   function renderAll() {
@@ -486,7 +532,8 @@
     if (subBtn) {
       state.subject = subBtn.dataset.subject;
       state.chapter = 'all';
-      state.page = 1;
+      state.index = 0;
+      state.showSheet = false;
       saveState();
       renderAll();
       return;
@@ -496,7 +543,8 @@
     if (tabBtn) {
       state.tab = tabBtn.dataset.tab;
       state.chapter = 'all';
-      state.page = 1;
+      state.index = 0;
+      state.showSheet = false;
       renderAll();
       return;
     }
@@ -516,11 +564,11 @@
       renderAll();
     } else if (act === 'toggleRecent') {
       state.recentOnly = !state.recentOnly;
-      state.page = 1;
+      state.index = 0;
       renderAll();
     } else if (act === 'toggleHotEssay') {
       state.hotEssayOnly = !state.hotEssayOnly;
-      state.page = 1;
+      state.index = 0;
       renderAll();
     } else if (act === 'toggleMask') {
       state.maskMode = !state.maskMode;
@@ -610,10 +658,23 @@
       state.wrongIds = state.wrongIds.filter(x => !x.includes(`_${sub}_`));
       saveState();
       renderAll();
-    } else if (act === 'page') {
-      const p = parseInt(btn.dataset.val, 10);
-      if (p >= 1) {
-        state.page = p;
+    } else if (act === 'step') {
+      const delta = parseInt(btn.dataset.val, 10);
+      const list = getCurrentList();
+      const next = state.index + delta;
+      if (next >= 0 && next < list.length) {
+        state.index = next;
+        renderContent();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else if (act === 'toggleSheet') {
+      state.showSheet = !state.showSheet;
+      renderContent();
+    } else if (act === 'jumpIdx') {
+      const target = parseInt(btn.dataset.val, 10);
+      if (!isNaN(target)) {
+        state.index = target;
+        state.showSheet = false;
         renderContent();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -623,11 +684,11 @@
   document.addEventListener('change', (e) => {
     if (e.target.id === 'selObjType') {
       state.objType = e.target.value;
-      state.page = 1;
+      state.index = 0;
       renderContent();
     } else if (e.target.id === 'selChapter') {
       state.chapter = e.target.value;
-      state.page = 1;
+      state.index = 0;
       renderContent();
     } else if (e.target.id === 'fontSelect') {
       state.font = e.target.value;
@@ -639,7 +700,7 @@
   document.addEventListener('input', (e) => {
     if (e.target.id === 'searchInput') {
       state.search = e.target.value;
-      state.page = 1;
+      state.index = 0;
       renderContent();
     }
   });
@@ -649,8 +710,38 @@
       const id = e.target.dataset.fillId;
       const btn = document.querySelector(`[data-act="checkFill"][data-id="${id}"]`);
       if (btn) btn.click();
+      return;
+    }
+    if (e.target.matches('input, textarea, select')) return;
+    if (state.tab === 'guide') return;
+    if (e.key === 'ArrowLeft') {
+      const prevBtn = document.querySelector('[data-act="step"][data-val="-1"]');
+      if (prevBtn && !prevBtn.disabled) prevBtn.click();
+    } else if (e.key === 'ArrowRight') {
+      const nextBtn = document.querySelector('[data-act="step"][data-val="1"]');
+      if (nextBtn && !nextBtn.disabled) nextBtn.click();
     }
   });
+
+  // Touch swipe left/right on mobile to switch questions
+  let touchStartX = 0, touchStartY = 0;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touchStartX || state.tab === 'guide') return;
+    if (e.target.closest('.nav-tabs, .sheet-grid, input, select')) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    touchStartX = 0;
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      const dir = dx < 0 ? '1' : '-1';
+      const btn = document.querySelector(`[data-act="step"][data-val="${dir}"]`);
+      if (btn && !btn.disabled) btn.click();
+    }
+  }, { passive: true });
 
   // Floating back-to-top button
   const fabTop = document.getElementById('fabTop');

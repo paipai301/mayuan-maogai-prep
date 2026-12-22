@@ -719,15 +719,176 @@ mark.hl-yellow {
   line-height: 1.65;
 }
 
-/* Pagination */
-.pager {
-  margin-top: 22px;
+/* Single-Question Progress & Prev/Next Bar */
+.q-progress-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-ui);
+}
+.progress-track-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+.progress-info strong {
+  color: var(--crimson);
+  font-size: 15px;
+}
+.progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--crimson), #D94A38);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* Question Sheet / Grid Drawer */
+.sheet-panel {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-ui);
+}
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.sheet-cell {
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
   justify-content: center;
+  transition: all 0.14s;
+}
+.sheet-cell:hover { border-color: var(--crimson); color: var(--crimson); }
+.sheet-cell.current {
+  border: 2px solid var(--crimson);
+  font-weight: 700;
+  color: var(--crimson);
+  background: var(--crimson-soft);
+}
+.sheet-cell.done-ok {
+  background: var(--emerald-soft);
+  border-color: var(--emerald-border);
+  color: var(--emerald);
+  font-weight: 600;
+}
+.sheet-cell.done-err {
+  background: var(--crimson-soft);
+  border-color: var(--crimson-border);
+  color: var(--crimson);
+  font-weight: 600;
+}
+
+/* Sticky Bottom Prev / Next Bar */
+.pager {
+  position: sticky;
+  bottom: 14px;
+  z-index: 35;
+  margin-top: 18px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 10px;
   font-family: var(--font-ui);
 }
+[data-theme="dark"] .pager {
+  background: rgba(35, 32, 29, 0.94);
+}
+.nav-step-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  padding: 10px 22px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: all 0.16s;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.nav-step-btn:hover:not(:disabled) {
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+.nav-step-btn.next-primary {
+  background: var(--crimson);
+  border-color: var(--crimson);
+  color: #FFF;
+  box-shadow: 0 4px 12px rgba(168, 40, 40, 0.24);
+}
+.nav-step-btn.next-primary:hover:not(:disabled) {
+  background: var(--crimson-hover);
+  color: #FFF;
+}
+.nav-step-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.pager-counter {
+  font-size: 14px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: none;
+  font-family: var(--font-ui);
+}
+.pager-counter:hover { color: var(--crimson); }
 
 /* Guide & Errata Cards */
 .guide-grid {
