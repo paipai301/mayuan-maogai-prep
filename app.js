@@ -14,6 +14,7 @@
     search: '',
     index: 0,
     showSheet: false,
+    drawerOpen: false,
     theme: 'light',
     font: 'xiaobiaosong',  // 'xiaobiaosong' | 'fangsong' | 'sans'
     // Persistent user progress
@@ -51,7 +52,11 @@
     document.documentElement.setAttribute('data-theme', state.theme);
     document.documentElement.setAttribute('data-font', state.font);
     const themeBtn = document.getElementById('btnTheme');
-    if (themeBtn) themeBtn.textContent = state.theme === 'dark' ? '☀️ 宣纸日间' : '🌙 护眼夜间';
+    if (themeBtn) themeBtn.textContent = state.theme === 'dark' ? '☀️' : '🌙';
+    const drawer = document.getElementById('topDrawer');
+    const drawerBtn = document.getElementById('btnDrawer');
+    if (drawer) drawer.classList.toggle('open', state.drawerOpen);
+    if (drawerBtn) drawerBtn.classList.toggle('active', state.drawerOpen);
     const fontSelect = document.getElementById('fontSelect');
     if (fontSelect) fontSelect.value = state.font;
   }
@@ -449,17 +454,33 @@
     const num = state.index + 1;
     const pct = Math.round((num / list.length) * 100);
 
-    // Top progress strip
+    // Compact quick-action & progress strip right above the question
+    let quickPills = '';
+    if (state.tab === 'objective') {
+      quickPills = `
+        <button class="pill-toggle ${state.studyMode === 'recite' ? 'active' : ''}" data-act="mode" data-val="${state.studyMode === 'recite' ? 'quiz' : 'recite'}">${state.studyMode === 'recite' ? '👀 背题中' : '✍️ 刷题中'}</button>
+        <button class="pill-toggle ${state.recentOnly ? 'active' : ''}" data-act="toggleRecent">🔥 近两年真题</button>
+      `;
+    } else if (state.tab === 'essay') {
+      quickPills = `
+        <button class="pill-toggle ${state.maskMode ? 'yellow-active' : ''}" data-act="toggleMask">${state.maskMode ? '🔓 显示词' : '🟡 遮挡默写'}</button>
+        <button class="pill-toggle ${state.hotEssayOnly ? 'active' : ''}" data-act="toggleHotEssay">🔥 高频大题</button>
+      `;
+    } else if (state.tab === 'fill') {
+      quickPills = `
+        <button class="pill-toggle ${state.fillShowAll ? 'yellow-active' : ''}" data-act="toggleFillAll">${state.fillShowAll ? '🙈 隐藏答案' : '💡 显示答案'}</button>
+      `;
+    }
+
     const progressHtml = `
       <div class="q-progress-bar">
         <div class="progress-track-wrap">
           <div class="progress-info">
-            <span>当前进度：第 <strong>${num}</strong> / ${list.length} 题</span>
-            <span style="font-size:12px;color:var(--ink-muted)">支持 ← → 键或左右滑动切题</span>
+            <span>第 <strong>${num}</strong> / ${list.length} 题</span>
           </div>
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
         </div>
-        <button class="tool-btn" data-act="toggleSheet">${state.showSheet ? '✕ 收起题号' : '📋 题号速览'}</button>
+        <div class="quick-pills">${quickPills}</div>
       </div>
     `;
 
@@ -499,11 +520,11 @@
     container.innerHTML = progressHtml + sheetHtml + `<div class="q-list">${cardHtml}</div>`;
 
     pager.style.display = 'flex';
-    pager.innerHTML = `
+    pager.innerHTML = `<div class="dock-inner">
       <button class="nav-step-btn" data-act="step" data-val="-1" ${state.index <= 0 ? 'disabled' : ''}>← 上一题</button>
-      <button class="pager-counter" data-act="toggleSheet" title="点击展开题号速览"><strong>${num}</strong> / ${list.length} ▾</button>
+      <button class="pager-counter" data-act="toggleSheet" title="点击展开题号速览">📋 <strong>${num}</strong> / ${list.length}</button>
       <button class="nav-step-btn next-primary" data-act="step" data-val="1" ${state.index >= list.length - 1 ? 'disabled' : ''}>下一题 →</button>
-    `;
+    </div>`;
   }
 
   function renderAll() {
@@ -557,6 +578,9 @@
     if (act === 'theme') {
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       saveState();
+      applyAppearance();
+    } else if (act === 'toggleDrawer') {
+      state.drawerOpen = !state.drawerOpen;
       applyAppearance();
     } else if (act === 'mode') {
       state.studyMode = btn.dataset.val;

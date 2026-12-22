@@ -13,68 +13,71 @@
 <body>
   <header class="top-header">
     <div class="header-inner">
-      <div class="brand">
+      <div class="brand-compact">
         <div class="brand-seal">思</div>
-        <div>
-          <div class="brand-title">马原 · 毛概 期末高分冲刺笔记本</div>
-          <div class="brand-sub">西南大学真题全覆盖 · 逐题核查纠错 · 荧光笔重点批注</div>
+        <div class="subject-switch" role="tablist" aria-label="科目切换">
+          <button class="subject-btn active" data-subject="mayuan">📕 马原</button>
+          <button class="subject-btn" data-subject="maogai">📙 毛概</button>
         </div>
       </div>
 
-      <div class="subject-switch" role="tablist" aria-label="科目切换">
-        <button class="subject-btn active" data-subject="mayuan">📕 马原</button>
-        <button class="subject-btn" data-subject="maogai">📙 毛概</button>
-      </div>
+      <nav class="nav-tabs" aria-label="学习板块">
+        <button class="nav-tab active" data-tab="objective">客观题 <span class="tab-badge" id="badgeObj">0</span></button>
+        <button class="nav-tab" data-tab="fill">填空 <span class="tab-badge" id="badgeFill">0</span></button>
+        <button class="nav-tab" data-tab="essay">大题 <span class="tab-badge" id="badgeEssay">0</span></button>
+        <button class="nav-tab" data-tab="wrong">错题/藏 <span class="tab-badge" id="badgeWrong">0</span></button>
+        <button class="nav-tab" data-tab="guide">纠错&攻略</button>
+      </nav>
 
       <div class="header-tools">
-        <select id="fontSelect" class="tool-btn" aria-label="字体风格">
-          <option value="xiaobiaosong">字体：小标宋典雅</option>
-          <option value="fangsong">字体：仿宋公文</option>
-          <option value="sans">字体：清爽黑体</option>
-        </select>
-        <button id="btnTheme" class="tool-btn" data-act="theme">🌙 护眼夜间</button>
+        <button id="btnDrawer" class="tool-btn" data-act="toggleDrawer">🎛️ 筛选/统计</button>
+        <button id="btnTheme" class="tool-btn" data-act="theme" title="切换日夜模式">🌙</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Stats & Filter Drawer (hidden by default so question is immediately visible!) -->
+    <div id="topDrawer" class="top-drawer">
+      <div class="drawer-inner">
+        <section class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">客观题进度</span>
+            <span class="stat-value" id="statObj">0 / 0</span>
+            <span class="stat-sub" id="statObjSub">正确率 —</span>
+          </div>
+          <div class="stat-card gold">
+            <span class="stat-label">高频填空</span>
+            <span class="stat-value" id="statFill">0 题</span>
+            <span class="stat-sub" id="statFillSub">关键词挖空</span>
+          </div>
+          <div class="stat-card emerald">
+            <span class="stat-label">大题打卡</span>
+            <span class="stat-value" id="statEssay">0 / 0</span>
+            <span class="stat-sub" id="statEssaySub">荧光笔批注</span>
+          </div>
+          <div class="stat-card indigo">
+            <span class="stat-label">错题与收藏</span>
+            <span class="stat-value" id="statWrong">0 错 / 0 藏</span>
+            <span class="stat-sub" id="statWrongSub">考前复盘</span>
+          </div>
+        </section>
+        <div class="drawer-controls">
+          <section class="toolbar" id="toolbar"></section>
+          <select id="fontSelect" class="tool-btn" aria-label="字体风格">
+            <option value="xiaobiaosong">字体：小标宋典雅</option>
+            <option value="fangsong">字体：仿宋公文</option>
+            <option value="sans">字体：清爽黑体</option>
+          </select>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="main-wrap">
-    <section class="stats-grid">
-      <div class="stat-card">
-        <span class="stat-label">客观题已刷进度</span>
-        <span class="stat-value" id="statObj">0 / 0</span>
-        <span class="stat-sub" id="statObjSub">含近两年期末真题</span>
-      </div>
-      <div class="stat-card gold">
-        <span class="stat-label">高频核心填空</span>
-        <span class="stat-value" id="statFill">0 题</span>
-        <span class="stat-sub" id="statFillSub">必背关键词交互挖空</span>
-      </div>
-      <div class="stat-card emerald">
-        <span class="stat-label">大题背诵打卡</span>
-        <span class="stat-value" id="statEssay">0 / 0</span>
-        <span class="stat-sub" id="statEssaySub">荧光笔批注 + 遮挡默写</span>
-      </div>
-      <div class="stat-card indigo">
-        <span class="stat-label">错题与重点收藏</span>
-        <span class="stat-value" id="statWrong">0 错 / 0 藏</span>
-        <span class="stat-sub" id="statWrongSub">考前一晚精准复盘</span>
-      </div>
-    </section>
-
-    <nav class="nav-tabs" aria-label="学习板块">
-      <button class="nav-tab active" data-tab="objective">📝 客观题刷题 <span class="tab-badge" id="badgeObj">0</span></button>
-      <button class="nav-tab" data-tab="fill">✏️ 高频填空题 <span class="tab-badge" id="badgeFill">0</span></button>
-      <button class="nav-tab" data-tab="essay">📖 大题背诵专区 <span class="tab-badge" id="badgeEssay">0</span></button>
-      <button class="nav-tab" data-tab="wrong">🔥 错题与收藏 <span class="tab-badge" id="badgeWrong">0</span></button>
-      <button class="nav-tab" data-tab="guide">🛡️ 纠错报告 & 急救攻略</button>
-    </nav>
-
-    <section class="toolbar" id="toolbar"></section>
     <section id="contentArea"></section>
-    <section class="pager" id="pagerArea"></section>
   </main>
 
-  <button id="fabTop" class="fab-top" aria-label="回到顶部" title="回到顶部">↑</button>
+  <footer class="bottom-dock" id="pagerArea" style="display:none"></footer>
+
   <script src="./data.js"></script>
   <script src="./app.js"></script>
 </body>
