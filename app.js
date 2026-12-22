@@ -366,6 +366,14 @@
           </div>
         </div>
         <div class="card">
+          <h3 class="essay-title">📌 西南大学高分学姐经验与不考范围提示</h3>
+          <div class="essay-points" style="font-size:15px">
+            <div class="essay-point"><strong>马原分值分布：</strong>哲学部分（1~3章）占 <strong>60% 以上</strong>，简答题 4 题通常为「哲学2 + 政经1 + 科社1」，材料分析题几乎全在哲学（尤其第3章唯物史观、科技/文化/人民群众）。</div>
+            <div class="essay-point"><strong>马原参考不考范围（以本学期任课老师为准）：</strong><span class="hl-red">导论四五、1.2.4、1.3、2.3、3.3.3、4.1.4、4.2.3、4.3、5.2、5.3.1、6.1、7.2、7.3</span>。</div>
+            <div class="essay-point"><strong>毛概材料题 & 800字论文“是为怎”高分模板：</strong>材料一按简答题分点作答；材料二论文先定论题 → <strong>是什么</strong>（按时间轴串联毛泽东思想/邓小平理论等成果）→ <strong>为什么</strong>（结合形成条件与意义）→ <strong>怎么做</strong>（升华到新时代青年责任担当并点题）。</div>
+          </div>
+        </div>
+        <div class="card">
           <h3 class="essay-title">🎨 彩色批注图例说明</h3>
           <div class="essay-points" style="font-size:15px">
             <div class="essay-point"><mark class="hl-yellow">黄色荧光笔高亮</mark>：阅卷老师最看重的<strong>核心采分点/必背关键词</strong>，开启“遮挡自测”后可点击逐个翻开默写。</div>
