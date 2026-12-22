@@ -14,6 +14,8 @@
     notesCollapsed: {},
     notesHotOnly: false,
     notesChapter: 'all',
+    wrongFilter: 'wrong',  // 'wrong' | 'star' | 'all'
+    wrongSessionAnswers: {}, // fresh attempt state when practicing inside 错题本
     chapter: 'all',
     search: '',
     index: 0,
@@ -219,18 +221,19 @@
       `;
     } else if (state.tab === 'wrong') {
       bar.innerHTML = `
-        <span style="font-size:13.5px;color:var(--ink-secondary)">集中展示当前科目的<strong>错题</strong>与<strong>星标收藏</strong>（大题支持荧光词遮挡）</span>
-        <button class="pill-toggle ${state.maskMode ? 'yellow-active' : ''}" data-act="toggleMask">
-          ${state.maskMode ? '🔓 显示大题荧光词' : '🟡 遮挡大题重点词'}
-        </button>
-        <button class="tool-btn" data-act="clearWrong" style="margin-left:auto">🧹 清空本科目错题</button>
+        <button class="pill-toggle ${state.wrongFilter === 'wrong' ? 'active' : ''}" data-act="setWrongFilter" data-val="wrong">❌ 仅刷错题</button>
+        <button class="pill-toggle ${state.wrongFilter === 'star' ? 'active' : ''}" data-act="setWrongFilter" data-val="star">★ 仅看收藏</button>
+        <button class="pill-toggle ${state.wrongFilter === 'all' ? 'active' : ''}" data-act="setWrongFilter" data-val="all">全部</button>
+        <button class="tool-btn" data-act="resetWrongSession">🔄 重刷错题</button>
+        <button class="tool-btn" data-act="clearWrong">🧹 清空错题</button>
       `;
     }
   }
 
   function renderObjectiveCard(q, idx) {
-    const rec = state.answers[q.id];
-    const isRecite = state.studyMode === 'recite';
+    const inWrongPractice = state.tab === 'wrong' && state.wrongFilter !== 'star';
+    const rec = inWrongPractice ? state.wrongSessionAnswers[q.id] : state.answers[q.id];
+    const isRecite = !inWrongPractice && state.studyMode === 'recite';
     const showResult = isRecite || Boolean(rec);
     const starred = state.starIds.includes(q.id);
     const typeLabel = q.type === 'single' ? '单选题' : (q.type === 'multi' ? '多选题' : '判断题');
@@ -291,8 +294,8 @@
     const ansText = q.type === 'judge' ? (q.answer === 'T' ? '正确 (√)' : '错误 (×)') : q.answer;
     const statusBadge = rec
       ? (rec.correct
-          ? `<span style="color:var(--emerald);font-weight:700">✓ 回答正确</span>`
-          : `<span style="color:var(--crimson);font-weight:700">✗ 你的选择：${rec.chosen}（已加入错题本）</span>`)
+          ? `<span style="color:var(--emerald);font-weight:700">${inWrongPractice ? '✓ 攻克错题！已自动移出错题本' : '✓ 回答正确'}</span>`
+          : `<span style="color:var(--crimson);font-weight:700">✗ 你的选择：${rec.chosen}（${inWrongPractice ? '仍保留在错题本中' : '已加入错题本'}）</span>`)
       : '';
 
     const expHtml = showResult ? `
@@ -323,10 +326,11 @@
 
   function renderFillCard(q, idx) {
     const starred = state.starIds.includes(q.id);
-    const rec = state.answers[q.id];
-    const showAns = state.fillShowAll || Boolean(rec);
-    const val = state.fillShowAll ? q.answer : (rec ? rec.chosen : '');
-    const inputCls = state.fillShowAll ? 'correct' : (rec ? (rec.correct ? 'correct' : 'wrong') : '');
+    const inWrongPractice = state.tab === 'wrong' && state.wrongFilter !== 'star';
+    const rec = inWrongPractice ? state.wrongSessionAnswers[q.id] : state.answers[q.id];
+    const showAns = (!inWrongPractice && state.fillShowAll) || Boolean(rec);
+    const val = (!inWrongPractice && state.fillShowAll) ? q.answer : (rec ? rec.chosen : '');
+    const inputCls = (!inWrongPractice && state.fillShowAll) ? 'correct' : (rec ? (rec.correct ? 'correct' : 'wrong') : '');
 
     return `
       <article class="card">
@@ -466,10 +470,18 @@
     }
     if (state.tab === 'wrong') {
       const sub = state.subject;
-      const targetIds = new Set([
-        ...state.wrongIds.filter(id => id.includes(`_${sub}_`)),
-        ...state.starIds.filter(id => id.includes(`_${sub}_`))
-      ]);
+      const wSet = new Set(state.wrongIds.filter(id => id.includes(`_${sub}_`)));
+      const sSet = new Set(state.starIds.filter(id => id.includes(`_${sub}_`)));
+      // Keep items answered in current wrong-practice session visible until user clicks next/reset
+      const sessionSet = new Set(Object.keys(state.wrongSessionAnswers).filter(id => id.includes(`_${sub}_`)));
+      let targetIds;
+      if (state.wrongFilter === 'wrong') {
+        targetIds = new Set([...wSet, ...sessionSet]);
+      } else if (state.wrongFilter === 'star') {
+        targetIds = sSet;
+      } else {
+        targetIds = new Set([...wSet, ...sSet, ...sessionSet]);
+      }
       const objs = DATA.objective.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'obj', data: x }));
       const fills = DATA.fill.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'fill', data: x }));
       const essays = DATA.essays.filter(x => targetIds.has(x.id)).map(x => ({ _kind: 'essay', data: x }));
@@ -578,9 +590,19 @@
 
     const list = getCurrentList();
     if (!list.length) {
-      container.innerHTML = `<div class="empty-box">
+      const wrongSwitchBar = state.tab === 'wrong' ? `
+        <div class="q-progress-bar">
+          <div class="quick-pills">
+            <button class="pill-toggle ${state.wrongFilter === 'wrong' ? 'active' : ''}" data-act="setWrongFilter" data-val="wrong">❌ 仅刷错题</button>
+            <button class="pill-toggle ${state.wrongFilter === 'star' ? 'active' : ''}" data-act="setWrongFilter" data-val="star">★ 仅看收藏</button>
+            <button class="pill-toggle ${state.wrongFilter === 'all' ? 'active' : ''}" data-act="setWrongFilter" data-val="all">全部</button>
+          </div>
+        </div>` : '';
+      container.innerHTML = wrongSwitchBar + `<div class="empty-box">
         <div style="font-size:32px;margin-bottom:8px">📭</div>
-        <div>当前筛选条件下暂无题目${state.tab === 'wrong' ? '（做错题或点击 ☆ 收藏后会自动出现在这里）' : '，换个筛选条件试试吧'}</div>
+        <div>${state.tab === 'wrong'
+          ? (state.wrongFilter === 'wrong' ? '太棒了！当前科目暂无错题（刷题做错后会自动收进这里，点进来即可直接重刷）' : '暂无收藏题目（点击题目右上角 ☆ 收藏后会出现在这里）')
+          : '当前筛选条件下暂无题目，换个筛选条件试试吧'}</div>
       </div>`;
       return;
     }
@@ -598,6 +620,7 @@
       quickPills = `
         <button class="pill-toggle ${state.studyMode === 'recite' ? 'active' : ''}" data-act="mode" data-val="${state.studyMode === 'recite' ? 'quiz' : 'recite'}">${state.studyMode === 'recite' ? '👀 背题中' : '✍️ 刷题中'}</button>
         <button class="pill-toggle ${state.recentOnly ? 'active' : ''}" data-act="toggleRecent">🔥 近两年真题</button>
+        <button class="pill-toggle" data-act="resetPractice" title="清除本科目客观题答题记录，从第1题重新刷">🔄 重新刷题</button>
       `;
     } else if (state.tab === 'essay') {
       const chs = getChaptersForCurrent();
@@ -611,6 +634,13 @@
     } else if (state.tab === 'fill') {
       quickPills = `
         <button class="pill-toggle ${state.fillShowAll ? 'yellow-active' : ''}" data-act="toggleFillAll">${state.fillShowAll ? '🙈 隐藏答案' : '💡 显示答案'}</button>
+        <button class="pill-toggle" data-act="resetPractice" title="清除本科目填空记录，从第1题重新练">🔄 重新练习</button>
+      `;
+    } else if (state.tab === 'wrong') {
+      quickPills = `
+        <button class="pill-toggle ${state.wrongFilter === 'wrong' ? 'active' : ''}" data-act="setWrongFilter" data-val="wrong">❌ 刷错题</button>
+        <button class="pill-toggle ${state.wrongFilter === 'star' ? 'active' : ''}" data-act="setWrongFilter" data-val="star">★ 收藏</button>
+        <button class="pill-toggle" data-act="resetWrongSession" title="重置本轮错题作答，再刷一遍">🔄 重刷错题</button>
       `;
     }
 
@@ -709,6 +739,14 @@
       state.chapter = 'all';
       state.index = 0;
       state.showSheet = false;
+      if (state.tab === 'wrong') {
+        // Fresh interactive practice session every time you enter 错题本!
+        state.wrongSessionAnswers = {};
+        if (window._multiTemp) window._multiTemp = {};
+        const sub = state.subject;
+        const hasWrong = state.wrongIds.some(id => id.includes(`_${sub}_`));
+        state.wrongFilter = hasWrong ? 'wrong' : 'star';
+      }
       renderAll();
       return;
     }
@@ -765,6 +803,7 @@
       const key = btn.dataset.key;
       const correct = key === q.answer;
       state.answers[id] = { chosen: key, correct };
+      if (state.tab === 'wrong') state.wrongSessionAnswers[id] = { chosen: key, correct };
       if (!correct && !state.wrongIds.includes(id)) state.wrongIds.push(id);
       if (correct) state.wrongIds = state.wrongIds.filter(x => x !== id);
       saveState();
@@ -786,6 +825,7 @@
       const chosen = [...arr].sort().join('');
       const correct = chosen === q.answer;
       state.answers[id] = { chosen, correct };
+      if (state.tab === 'wrong') state.wrongSessionAnswers[id] = { chosen, correct };
       if (!correct && !state.wrongIds.includes(id)) state.wrongIds.push(id);
       if (correct) state.wrongIds = state.wrongIds.filter(x => x !== id);
       saveState();
@@ -793,6 +833,7 @@
       renderContent();
     } else if (act === 'redoObj') {
       delete state.answers[id];
+      delete state.wrongSessionAnswers[id];
       if (window._multiTemp) delete window._multiTemp[id];
       saveState();
       updateStats();
@@ -805,11 +846,35 @@
       const userVal = input.value.trim();
       const correct = clean(userVal) === clean(q.answer);
       state.answers[id] = { chosen: userVal, correct };
+      if (state.tab === 'wrong') state.wrongSessionAnswers[id] = { chosen: userVal, correct };
       if (!correct && !state.wrongIds.includes(id)) state.wrongIds.push(id);
       if (correct) state.wrongIds = state.wrongIds.filter(x => x !== id);
       saveState();
       updateStats();
       renderContent();
+    } else if (act === 'resetPractice') {
+      const subName = state.subject === 'mayuan' ? '马原' : '毛概';
+      const kindPrefix = state.tab === 'fill' ? `fill_${state.subject}_` : `obj_${state.subject}_`;
+      const kindLabel = state.tab === 'fill' ? '填空题' : '客观题';
+      if (!confirm(`确定清除「${subName} · ${kindLabel}」的所有已做记录，从第 1 题重新刷吗？（你的收藏和背诵打卡不会丢失）`)) return;
+      Object.keys(state.answers).forEach(k => {
+        if (k.startsWith(kindPrefix)) delete state.answers[k];
+      });
+      if (window._multiTemp) window._multiTemp = {};
+      state.index = 0;
+      state.showSheet = false;
+      saveState();
+      renderAll();
+    } else if (act === 'setWrongFilter') {
+      state.wrongFilter = btn.dataset.val;
+      state.wrongSessionAnswers = {};
+      state.index = 0;
+      renderAll();
+    } else if (act === 'resetWrongSession') {
+      state.wrongSessionAnswers = {};
+      if (window._multiTemp) window._multiTemp = {};
+      state.index = 0;
+      renderAll();
     } else if (act === 'hintFill') {
       const q = DATA.fill.find(x => x.id === id);
       const input = document.getElementById('in_' + id);
